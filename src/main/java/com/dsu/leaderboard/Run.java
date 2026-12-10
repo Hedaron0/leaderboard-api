@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 
+// child: one play of a level
 @Entity
 public class Run {
 
@@ -18,6 +19,7 @@ public class Run {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // many runs -> one level
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "level_id")
     private Level level;
@@ -33,8 +35,10 @@ public class Run {
     @Column(name = "time_seconds")
     private int timeSeconds;
 
+    // JPA needs an empty constructor
     protected Run() { }
 
+    // the server sets createdAt, not the client
     public Run(Level level, AppUser owner, int score, int timeSeconds) {
         this.level = level;
         this.owner = owner;
@@ -43,6 +47,7 @@ public class Run {
         this.createdAt = LocalDateTime.now();
     }
 
+    // used by rule C
     public boolean isOwnedBy(String username) {
         return owner.getUsername().equals(username);
     }

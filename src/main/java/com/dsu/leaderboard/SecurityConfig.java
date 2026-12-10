@@ -23,9 +23,11 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+// who may call what
 @Configuration
 public class SecurityConfig {
 
+    // we store the hash, not the password
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -61,8 +63,10 @@ public class SecurityConfig {
                                            ApiAccessDeniedHandler deniedHandler,
                                            JwtAuthenticationConverter jwtConverter) throws Exception {
         http
+                // CSRF is a cookie attack, we have no cookies
                 .csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
+                // no session: every request brings its token
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(POST, "/api/auth/signup", "/api/auth/login").permitAll()

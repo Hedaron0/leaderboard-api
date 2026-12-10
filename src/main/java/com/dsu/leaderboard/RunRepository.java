@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 // join fetch: level and owner come in the same select (no N+1)
 public interface RunRepository extends JpaRepository<Run, Long> {
 
+    // P5
     boolean existsByLevelId(Long levelId);
 
     // C4, C5, C6
@@ -22,5 +23,6 @@ public interface RunRepository extends JpaRepository<Run, Long> {
 
     @Query("select r from Run r join fetch r.level join fetch r.owner o "
             + "where o.username = :username order by r.createdAt desc, r.id desc")
+    // C3: newest first
     List<Run> findMine(String username);
 }

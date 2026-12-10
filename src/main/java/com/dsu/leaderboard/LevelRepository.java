@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
+// Spring makes the SQL from the method names
 public interface LevelRepository extends JpaRepository<Level, Long> {
 
     List<Level> findAllByOrderById();

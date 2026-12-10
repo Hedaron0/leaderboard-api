@@ -19,11 +19,13 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import jakarta.servlet.http.HttpServletRequest;
 
+// turns exceptions into ApiError, for all controllers
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+    // 400: @Valid found wrong fields, list all of them
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> invalidFields(MethodArgumentNotValidException e, HttpServletRequest request) {
         List<ApiError.FieldMessage> fields = e.getBindingResult().getFieldErrors().stream()
@@ -32,26 +34,31 @@ public class ApiExceptionHandler {
         return respond(HttpStatus.BAD_REQUEST, "request has invalid fields", request, fields);
     }
 
+    // 404
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ApiError> notFound(NotFoundException e, HttpServletRequest request) {
         return respond(HttpStatus.NOT_FOUND, e.getMessage(), request, List.of());
     }
 
+    // 409: rule A, name taken, level has runs
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ApiError> conflict(ConflictException e, HttpServletRequest request) {
         return respond(HttpStatus.CONFLICT, e.getMessage(), request, List.of());
     }
 
+    // 400 from the service (rule B)
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiError> badRequest(IllegalArgumentException e, HttpServletRequest request) {
         return respond(HttpStatus.BAD_REQUEST, e.getMessage(), request, List.of());
     }
 
+    // 400: broken JSON
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> notReadable(HttpMessageNotReadableException e, HttpServletRequest request) {
         return respond(HttpStatus.BAD_REQUEST, "request body is not valid JSON", request, List.of());
     }
 
+    // 400: wrong type in the URL, like ?open=maybe
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiError> wrongType(MethodArgumentTypeMismatchException e, HttpServletRequest request) {
         return respond(HttpStatus.BAD_REQUEST, "'" + e.getName() + "' has the wrong type", request, List.of());
@@ -81,6 +88,7 @@ public class ApiExceptionHandler {
         return respond(HttpStatus.FORBIDDEN, "admin role required", request, List.of());
     }
 
+    // everything else
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> other(Exception e, HttpServletRequest request) {
         // Spring's own exceptions (unknown URL, wrong method, missing parameter)
@@ -93,6 +101,7 @@ public class ApiExceptionHandler {
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, "unexpected server error", request, List.of());
     }
 
+    // all methods above end here
     private ResponseEntity<ApiError> respond(HttpStatus status, String message, HttpServletRequest request,
                                              List<ApiError.FieldMessage> fields) {
         return ResponseEntity.status(status).body(ApiError.of(status, message, request.getRequestURI(), fields));

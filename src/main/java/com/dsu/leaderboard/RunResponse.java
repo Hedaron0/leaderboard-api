@@ -2,6 +2,7 @@ package com.dsu.leaderboard;
 
 import java.time.LocalDateTime;
 
+// what the client sees of a run
 public record RunResponse(
         Long id,
         Long levelId,

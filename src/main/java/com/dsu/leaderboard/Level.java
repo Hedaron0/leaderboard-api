@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
+// parent: the admin manages levels
 @Entity
 public class Level {
 
@@ -18,6 +19,7 @@ public class Level {
     @Column(name = "is_open")
     private boolean open;    // false = closed, no new runs (rule A)
 
+    // JPA needs an empty constructor
     protected Level() { }
 
     public Level(String name, int maxScore, boolean open) {

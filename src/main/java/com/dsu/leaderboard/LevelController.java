@@ -21,6 +21,7 @@ public class LevelController {
         this.levelService = levelService;
     }
 
+    // ?open=true, ?open=false or no filter
     @Operation(summary = "P2 List levels")
     @GetMapping
     public List<LevelResponse> list(@RequestParam(required = false) Boolean open) {
@@ -29,12 +30,14 @@ public class LevelController {
                 .toList();
     }
 
+    // 404 if missing
     @Operation(summary = "P3 Get one level")
     @GetMapping("/{id}")
     public LevelResponse findOne(@PathVariable Long id) {
         return LevelResponse.from(levelService.get(id));
     }
 
+    // 201 + Location of the new level
     @Operation(summary = "P1 Create a level (admin)")
     @PostMapping
     public ResponseEntity<LevelResponse> create(@Valid @RequestBody LevelRequest request) {
@@ -42,12 +45,14 @@ public class LevelController {
         return ResponseEntity.created(URI.create("/api/levels/" + level.getId())).body(LevelResponse.from(level));
     }
 
+    // sends all fields again, not only the changed one
     @Operation(summary = "P4 Replace a level (admin)")
     @PutMapping("/{id}")
     public LevelResponse replace(@PathVariable Long id, @Valid @RequestBody LevelRequest request) {
         return LevelResponse.from(levelService.update(id, request.name(), request.maxScore(), request.open()));
     }
 
+    // 204, nothing to return
     @Operation(summary = "P5 Delete a level (admin)")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

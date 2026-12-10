@@ -15,6 +15,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+// makes accounts and tokens
 @Service
 public class AuthService {
 
@@ -31,6 +32,7 @@ public class AuthService {
         this.ttlMinutes = ttlMinutes;
     }
 
+    // A1: save only the hash, new accounts are always USER
     @Transactional
     public AppUser signup(String username, String password) {
         // BCrypt only takes 72 bytes, and @Size counts characters, not bytes
@@ -43,6 +45,7 @@ public class AuthService {
         return userRepository.save(new AppUser(username, passwordEncoder.encode(password), "USER"));
     }
 
+    // A2: check the password, then make a token
     public TokenResponse login(String username, String password) {
         // same message for unknown user and wrong password
         AppUser user = userRepository.findByUsername(username)
@@ -52,6 +55,7 @@ public class AuthService {
         }
 
         Instant now = Instant.now();
+        // inside the token: who, which role, until when
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer("leaderboard-api")
                 .issuedAt(now)
@@ -59,6 +63,7 @@ public class AuthService {
                 .subject(user.getUsername())
                 .claim("role", user.getRole())
                 .build();
+        // sign it with our secret
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
         return new TokenResponse(token, "Bearer", ttlMinutes * 60);

@@ -20,7 +20,7 @@ public class RunService {
         this.userRepository = userRepository;
     }
 
-    // C2
+    // C2: first check that the level exists (404)
     public List<Run> leaderboard(Long levelId) {
         levelService.get(levelId);
         return runRepository.findLeaderboard(levelId);
@@ -38,11 +38,12 @@ public class RunService {
         return run;
     }
 
-    // C1
+    // C1: find the level, check the rules, save
     @Transactional
     public Run create(Long levelId, String username, int score, int timeSeconds) {
         Level level = levelService.get(levelId);
         checkRules(level, score);
+        // username comes from the token, not from the body
         AppUser owner = userRepository.findByUsername(username)
                 .orElseThrow(() -> new NotFoundException("user " + username + " not found"));
         return runRepository.save(new Run(level, owner, score, timeSeconds));
@@ -68,21 +69,24 @@ public class RunService {
 
     // B first, then A
     private void checkRules(Level level, int score) {
+        // rule B: score too high -> 400
         if (score > level.getMaxScore()) {
             throw new IllegalArgumentException("score must be between 0 and " + level.getMaxScore()
                     + " for level " + level.getId());
         }
+        // rule A: level is closed -> 409
         if (!level.isOpen()) {
             throw new ConflictException("level " + level.getId() + " is closed");
         }
     }
 
+    // 404 if there is no such run
     private Run find(Long id) {
         return runRepository.findWithLevelAndOwner(id)
                 .orElseThrow(() -> new NotFoundException("run " + id + " not found"));
     }
 
-    // rule C
+    // rule C: not your run -> 403
     private void checkOwner(Run run, String username, boolean admin) {
         if (!admin && !run.isOwnedBy(username)) {
             throw new ForbiddenException("run " + run.getId() + " belongs to another player");
