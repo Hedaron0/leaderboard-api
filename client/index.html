@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game Leaderboard</title>
+<style>
+  body { font-family: sans-serif; font-size: 18px; max-width: 760px; margin: 30px auto; padding: 0 16px; }
+  input, select, button { font-size: 18px; padding: 6px; }
+  input { width: 130px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid #ccc; padding: 6px; text-align: left; }
+  #message { padding: 12px; margin: 16px 0; background: #eee; }
+  #message.ok { background: #d8f5d8; }
+  #message.error { background: #ffd6d6; }
+</style>
+</head>
+<body>
+
+<h1>Game Leaderboard</h1>
+<p id="message">Log in to post a run.</p>
+
+<h2>1. Log in</h2>
+<input id="username" placeholder="username">
+<input id="password" type="password" placeholder="password">
+<button onclick="login()">Log in</button>
+
+<h2>2. Levels</h2>
+<table>
+  <thead><tr><th>Level</th><th>Max score</th><th>Status</th></tr></thead>
+  <tbody id="levels"></tbody>
+</table>
+
+<h2>3. Post a run</h2>
+<select id="level"></select>
+<input id="score" type="number" placeholder="score">
+<input id="time" type="number" placeholder="seconds">
+<button onclick="postRun()">Post</button>
+
+<h2>4. My runs</h2>
+<table>
+  <thead><tr><th>Level</th><th>Score</th><th>Seconds</th></tr></thead>
+  <tbody id="runs"></tbody>
+</table>
+
+<script>
+const API = "http://localhost:8080/api";
+let token = null;   // set after login
+
+// sends one request, adds the token if we have it
+async function call(method, path, body) {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = "Bearer " + token;
+
+  let response;
+  try {
+    response = await fetch(API + path, { method, headers, body: body && JSON.stringify(body) });
+  } catch (e) {
+    show("The server is not running", "error");
+    return null;
+  }
+
+  const data = await response.json();
+  if (!response.ok) {
+    showError(data);
+    return null;
+  }
+  return data;
+}
+
+// 5. the server said no: show the message from ApiError
+function showError(error) {
+  let text = error.status + " " + error.error + ": " + error.message;
+  for (const f of error.fieldErrors) text += " (" + f.message + ")";
+  show(text, "error");
+}
+
+function show(text, type) {
+  const box = document.getElementById("message");
+  box.textContent = text;
+  box.className = type;
+}
+
+// 1. log in and keep the token
+async function login() {
+  token = null;
+  fillTable("runs", []);
+  const username = document.getElementById("username").value;
+  const password = document.getElementById("password").value;
+  const data = await call("POST", "/auth/login", { username, password });
+  if (!data) return;
+  token = data.accessToken;
+  show("Logged in as " + username, "ok");
+  loadMyRuns();
+}
+
+// 2. list of levels (P2)
+async function loadLevels() {
+  const levels = await call("GET", "/levels");
+  if (!levels) return;
+  fillTable("levels", levels.map(l => [l.name, l.maxScore, l.open ? "open" : "closed"]));
+  const select = document.getElementById("level");
+  for (const l of levels) select.add(new Option(l.name, l.id));
+}
+
+// 3. post a run (C1). No check here, the server checks the rules
+async function postRun() {
+  const levelId = document.getElementById("level").value;
+  const run = await call("POST", "/levels/" + levelId + "/runs", {
+    score: numberFrom("score"),
+    timeSeconds: numberFrom("time")
+  });
+  if (!run) return;
+  show("Saved: " + run.score + " points on " + run.levelName, "ok");
+  loadMyRuns();
+}
+
+// 4. my runs (C3)
+async function loadMyRuns() {
+  const runs = await call("GET", "/runs/mine");
+  if (runs) fillTable("runs", runs.map(r => [r.levelName, r.score, r.timeSeconds]));
+}
+
+// empty box -> null, so the server answers "score is required"
+function numberFrom(id) {
+  const value = document.getElementById(id).value;
+  return value === "" ? null : Number(value);
+}
+
+function fillTable(id, rows) {
+  const body = document.getElementById(id);
+  body.replaceChildren();
+  for (const row of rows) {
+    const tr = body.insertRow();
+    for (const cell of row) tr.insertCell().textContent = cell;
+  }
+}
+
+loadLevels();
+</script>
+</body>
+</html>
