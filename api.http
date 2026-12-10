@@ -1,0 +1,358 @@
+### Run reset.sql first, then run this file from top to bottom.
+### Accounts: admin / admin1234 (ADMIN), mina / mina1234 (USER), omar / omar1234 (USER)
+
+### ---------- A1 sign up ----------
+
+### 1. New account (expect 201, role USER, no password in the answer)
+POST http://localhost:8080/api/auth/signup
+Content-Type: application/json
+
+{ "username": "leo", "password": "leo12345" }
+
+### 2. Username is taken (expect 409)
+POST http://localhost:8080/api/auth/signup
+Content-Type: application/json
+
+{ "username": "mina", "password": "mina1234" }
+
+### 3. Password too short (expect 400, fieldErrors)
+POST http://localhost:8080/api/auth/signup
+Content-Type: application/json
+
+{ "username": "leo2", "password": "123" }
+
+### ---------- A2 log in ----------
+
+### 4. Mina logs in (expect 200, accessToken)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{ "username": "mina", "password": "mina1234" }
+
+> {% client.global.set("minaToken", response.body.accessToken); %}
+
+### 5. Omar logs in (expect 200)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{ "username": "omar", "password": "omar1234" }
+
+> {% client.global.set("omarToken", response.body.accessToken); %}
+
+### 6. Admin logs in (expect 200)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "admin1234" }
+
+> {% client.global.set("adminToken", response.body.accessToken); %}
+
+### 7. Wrong password (expect 401, "wrong username or password")
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{ "username": "mina", "password": "wrong1234" }
+
+### 8. Empty username (expect 400)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{ "username": "", "password": "mina1234" }
+
+### ---------- P1 create a level, rule D ----------
+
+### 9. Admin creates a level (expect 201 + Location: /api/levels/5)
+POST http://localhost:8080/api/levels
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "name": "Lava Pit", "maxScore": 3000, "open": true }
+
+### 10. Rule D: mina is not admin (expect 403, "admin role required")
+POST http://localhost:8080/api/levels
+Content-Type: application/json
+Authorization: Bearer {{minaToken}}
+
+{ "name": "My Level", "maxScore": 3000, "open": true }
+
+### 11. No token (expect 401, "login required")
+POST http://localhost:8080/api/levels
+Content-Type: application/json
+
+{ "name": "My Level", "maxScore": 3000, "open": true }
+
+### 12. maxScore too small (expect 400)
+POST http://localhost:8080/api/levels
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "name": "Tiny", "maxScore": 50, "open": true }
+
+### 13. Name is taken (expect 409)
+POST http://localhost:8080/api/levels
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "name": "Forest 1-1", "maxScore": 3000, "open": true }
+
+### ---------- P2 list levels ----------
+
+### 14. All levels (expect 200, 5 levels)
+GET http://localhost:8080/api/levels
+
+### 15. Only open levels (expect 200, 4 levels, no Boss Rush)
+GET http://localhost:8080/api/levels?open=true
+
+### 16. Bad filter (expect 400, "'open' has the wrong type")
+GET http://localhost:8080/api/levels?open=maybe
+
+### ---------- P3 one level ----------
+
+### 17. Level 1 (expect 200)
+GET http://localhost:8080/api/levels/1
+
+### 18. Missing level (expect 404)
+GET http://localhost:8080/api/levels/99
+
+### ---------- P4 change a level ----------
+
+### 19. Admin changes level 5 (expect 200, maxScore 3500)
+PUT http://localhost:8080/api/levels/5
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "name": "Lava Pit", "maxScore": 3500, "open": true }
+
+### 20. Empty name (expect 400)
+PUT http://localhost:8080/api/levels/5
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "name": "", "maxScore": 3500, "open": true }
+
+### 21. No token (expect 401)
+PUT http://localhost:8080/api/levels/5
+Content-Type: application/json
+
+{ "name": "Lava Pit", "maxScore": 3500, "open": true }
+
+### 22. Rule D: mina (expect 403)
+PUT http://localhost:8080/api/levels/5
+Content-Type: application/json
+Authorization: Bearer {{minaToken}}
+
+{ "name": "Lava Pit", "maxScore": 3500, "open": true }
+
+### 23. Missing level (expect 404)
+PUT http://localhost:8080/api/levels/99
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "name": "Ghost", "maxScore": 3500, "open": true }
+
+### 24. Name of another level (expect 409)
+PUT http://localhost:8080/api/levels/5
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "name": "Cave 1-2", "maxScore": 3500, "open": true }
+
+### ---------- C1 post a run, rules A and B ----------
+
+### 25. Mina plays level 5 (expect 201 + Location: /api/runs/7, owner mina)
+POST http://localhost:8080/api/levels/5/runs
+Content-Type: application/json
+Authorization: Bearer {{minaToken}}
+
+{ "score": 2500, "timeSeconds": 80 }
+
+### 26. Rule A: level 4 is closed (expect 409, "level 4 is closed")
+POST http://localhost:8080/api/levels/4/runs
+Content-Type: application/json
+Authorization: Bearer {{minaToken}}
+
+{ "score": 1000, "timeSeconds": 60 }
+
+### 27. Rule B: score too high (expect 400, "score must be between 0 and 5000 for level 1")
+POST http://localhost:8080/api/levels/1/runs
+Content-Type: application/json
+Authorization: Bearer {{minaToken}}
+
+{ "score": 9999, "timeSeconds": 60 }
+
+### 28. Too high and closed: B is checked before A (expect 400)
+POST http://localhost:8080/api/levels/4/runs
+Content-Type: application/json
+Authorization: Bearer {{minaToken}}
+
+{ "score": 99999, "timeSeconds": 60 }
+
+### 29. timeSeconds is missing (expect 400, fieldErrors)
+POST http://localhost:8080/api/levels/1/runs
+Content-Type: application/json
+Authorization: Bearer {{minaToken}}
+
+{ "score": 1000 }
+
+### 30. No token (expect 401)
+POST http://localhost:8080/api/levels/1/runs
+Content-Type: application/json
+
+{ "score": 1000, "timeSeconds": 60 }
+
+### 31. Missing level (expect 404)
+POST http://localhost:8080/api/levels/99/runs
+Content-Type: application/json
+Authorization: Bearer {{minaToken}}
+
+{ "score": 1000, "timeSeconds": 60 }
+
+### ---------- C2 leaderboard ----------
+
+### 32. Level 2 (expect 200, omar first: same score but faster)
+GET http://localhost:8080/api/levels/2/runs
+
+### 33. Missing level (expect 404)
+GET http://localhost:8080/api/levels/99/runs
+
+### ---------- C3 my runs ----------
+
+### 34. Mina's runs (expect 200, 4 runs)
+GET http://localhost:8080/api/runs/mine
+Authorization: Bearer {{minaToken}}
+
+### 35. No token (expect 401)
+GET http://localhost:8080/api/runs/mine
+
+### ---------- C4 one run ----------
+
+### 36. Owner (expect 200)
+GET http://localhost:8080/api/runs/7
+Authorization: Bearer {{minaToken}}
+
+### 37. Admin may read it too (expect 200)
+GET http://localhost:8080/api/runs/7
+Authorization: Bearer {{adminToken}}
+
+### 38. Omar may not (expect 403, "run 7 belongs to another player")
+GET http://localhost:8080/api/runs/7
+Authorization: Bearer {{omarToken}}
+
+### 39. No token (expect 401)
+GET http://localhost:8080/api/runs/7
+
+### 40. Missing run (expect 404)
+GET http://localhost:8080/api/runs/99
+Authorization: Bearer {{minaToken}}
+
+### ---------- C5 change a run, rule C ----------
+
+### 41. Owner (expect 200, score 3000)
+PUT http://localhost:8080/api/runs/7
+Content-Type: application/json
+Authorization: Bearer {{minaToken}}
+
+{ "score": 3000, "timeSeconds": 75 }
+
+### 42. Rule C: omar (expect 403)
+PUT http://localhost:8080/api/runs/7
+Content-Type: application/json
+Authorization: Bearer {{omarToken}}
+
+{ "score": 1, "timeSeconds": 75 }
+
+### 43. Rule C: admin is not the owner (expect 403)
+PUT http://localhost:8080/api/runs/7
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "score": 1, "timeSeconds": 75 }
+
+### 44. Rule B again (expect 400)
+PUT http://localhost:8080/api/runs/7
+Content-Type: application/json
+Authorization: Bearer {{minaToken}}
+
+{ "score": 9999, "timeSeconds": 75 }
+
+### 45. Rule A again: omar's run 6 is on the closed level (expect 409)
+PUT http://localhost:8080/api/runs/6
+Content-Type: application/json
+Authorization: Bearer {{omarToken}}
+
+{ "score": 15500, "timeSeconds": 290 }
+
+### 46. Negative score (expect 400)
+PUT http://localhost:8080/api/runs/7
+Content-Type: application/json
+Authorization: Bearer {{minaToken}}
+
+{ "score": -5, "timeSeconds": 75 }
+
+### 47. No token (expect 401)
+PUT http://localhost:8080/api/runs/7
+Content-Type: application/json
+
+{ "score": 3000, "timeSeconds": 75 }
+
+### 48. Missing run (expect 404)
+PUT http://localhost:8080/api/runs/99
+Content-Type: application/json
+Authorization: Bearer {{minaToken}}
+
+{ "score": 3000, "timeSeconds": 75 }
+
+### ---------- C6 delete a run ----------
+
+### 49. No token (expect 401)
+DELETE http://localhost:8080/api/runs/7
+
+### 50. Omar is not the owner (expect 403)
+DELETE http://localhost:8080/api/runs/7
+Authorization: Bearer {{omarToken}}
+
+### 51. Owner deletes it (expect 204)
+DELETE http://localhost:8080/api/runs/7
+Authorization: Bearer {{minaToken}}
+
+### 52. It is gone (expect 404)
+DELETE http://localhost:8080/api/runs/7
+Authorization: Bearer {{minaToken}}
+
+### 53. Admin deletes mina's run 5 (expect 204)
+DELETE http://localhost:8080/api/runs/5
+Authorization: Bearer {{adminToken}}
+
+### ---------- P5 delete a level ----------
+
+### 54. Level 1 has runs (expect 409, "level 1 has runs")
+DELETE http://localhost:8080/api/levels/1
+Authorization: Bearer {{adminToken}}
+
+### 55. No token (expect 401)
+DELETE http://localhost:8080/api/levels/5
+
+### 56. Rule D: mina (expect 403)
+DELETE http://localhost:8080/api/levels/5
+Authorization: Bearer {{minaToken}}
+
+### 57. Level 5 has no runs (expect 204)
+DELETE http://localhost:8080/api/levels/5
+Authorization: Bearer {{adminToken}}
+
+### 58. It is gone (expect 404)
+DELETE http://localhost:8080/api/levels/5
+Authorization: Bearer {{adminToken}}
+
+### ---------- other errors ----------
+
+### 59. Broken JSON (expect 400, "request body is not valid JSON")
+POST http://localhost:8080/api/levels/1/runs
+Content-Type: application/json
+Authorization: Bearer {{minaToken}}
+
+{ "score": }
+
+### 60. Broken token (expect 401, "token is invalid or expired")
+GET http://localhost:8080/api/runs/mine
+Authorization: Bearer {{minaToken}}x
