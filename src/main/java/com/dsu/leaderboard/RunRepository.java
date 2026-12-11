@@ -21,8 +21,8 @@ public interface RunRepository extends JpaRepository<Run, Long> {
             + "order by r.score desc, r.timeSeconds asc")
     List<Run> findLeaderboard(Long levelId);
 
+    // C3: newest first
     @Query("select r from Run r join fetch r.level join fetch r.owner o "
             + "where o.username = :username order by r.createdAt desc, r.id desc")
-    // C3: newest first
     List<Run> findMine(String username);
 }
