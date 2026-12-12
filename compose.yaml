@@ -1,0 +1,28 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root1234
+      MYSQL_DATABASE: leaderboarddb
+      MYSQL_USER: lbapp
+      MYSQL_PASSWORD: lbapp1234
+    volumes:
+      # MySQL runs this file on the first start
+      - ./reset.sql:/docker-entrypoint-initdb.d/reset.sql
+    healthcheck:
+      test: mysqladmin ping -h 127.0.0.1 -u lbapp -plbapp1234
+      interval: 5s
+      retries: 20
+
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      # inside Docker the database is called "db", not localhost
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/leaderboarddb
+      DB_PASSWORD: lbapp1234
+    # wait until MySQL is ready
+    depends_on:
+      db:
+        condition: service_healthy

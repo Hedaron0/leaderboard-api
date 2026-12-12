@@ -111,6 +111,16 @@ Every error has the same shape:
 
 `fieldErrors` is filled when a field is missing or wrong.
 
+## Docker (bonus)
+
+If Docker Desktop is installed, this starts MySQL and the app together:
+
+```
+docker compose up --build
+```
+
+MySQL runs `reset.sql` on the first start. The API is on http://localhost:8080 as before. To start again with fresh data: `docker compose down -v`, then `docker compose up --build`.
+
 ## Client
 
 One HTML page with JavaScript, `client/index.html`. Start the server, then:
